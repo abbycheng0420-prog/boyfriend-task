@@ -1,0 +1,1124 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>🐾 男友任務清單 (Firebase即時同步版) 🐾</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@400;500;700;900&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <!-- Firebase SDK (相容版 v9 compat) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+
+  <style>
+    :root {
+      --primary-blue: #64b5f6;
+      --soft-blue: #e3f2fd;
+      --deep-blue: #1976d2;
+      --navy-blue: #0d47a1;
+      --accent-yellow: #ffd54f;
+      --star-gold: #ffb300;
+      --bg-cream: #f4f9fd;
+      --text-main: #37474f;
+      --text-muted: #78909c;
+      --white: #ffffff;
+      --border-radius: 20px;
+      --shadow-soft: 0 8px 24px rgba(100, 181, 246, 0.16);
+      --shadow-card: 0 4px 16px rgba(144, 202, 249, 0.14);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Zen Maru Gothic', 'Noto Sans TC', -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-cream);
+      color: var(--text-main);
+      padding: 16px 12px 60px;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      background-image: radial-gradient(#bbdefb 1.2px, transparent 1.2px);
+      background-size: 20px 20px;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 480px;
+      position: relative;
+    }
+
+    .page-section {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+    .page-section.active {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .header-box {
+      text-align: center;
+      background: var(--white);
+      padding: 20px;
+      border-radius: var(--border-radius);
+      box-shadow: var(--shadow-soft);
+      position: relative;
+      border: 2px solid #e1f0fe;
+    }
+
+    .cat-gif-avatar {
+      width: 88px;
+      height: 88px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid #bbdefb;
+      box-shadow: 0 4px 12px rgba(100, 181, 246, 0.25);
+      margin-bottom: 6px;
+      display: inline-block;
+      background: #f0f7ff;
+    }
+
+    .role-cat-gif {
+      width: 76px;
+      height: 76px;
+      border-radius: 20px;
+      object-fit: cover;
+      border: 2.5px solid #d4ebfc;
+      margin-bottom: 8px;
+      display: block;
+      margin-left: auto;
+      margin-right: auto;
+      background: #fbfdff;
+    }
+
+    .app-title {
+      font-size: 1.45rem;
+      font-weight: 900;
+      color: var(--navy-blue);
+      margin-top: 4px;
+      letter-spacing: 0.5px;
+    }
+
+    .role-selection-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      margin-top: 8px;
+    }
+
+    .role-card {
+      background: var(--white);
+      border: 2.5px solid #d4ebfc;
+      border-radius: 22px;
+      padding: 22px 18px;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: var(--shadow-card);
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .role-card:active { transform: scale(0.97); }
+    .role-card:hover {
+      border-color: var(--primary-blue);
+      box-shadow: 0 8px 24px rgba(66, 165, 245, 0.22);
+    }
+
+    .role-title {
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: var(--navy-blue);
+      margin-bottom: 4px;
+    }
+
+    .role-desc {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .room-setup-card {
+      background: var(--white);
+      border-radius: var(--border-radius);
+      padding: 24px 20px;
+      box-shadow: var(--shadow-soft);
+      border: 2px solid #e1f0fe;
+      text-align: center;
+    }
+
+    .room-input {
+      width: 100%;
+      max-width: 280px;
+      padding: 14px;
+      border-radius: 16px;
+      border: 2px solid #bbdefb;
+      font-size: 1.4rem;
+      font-weight: 900;
+      text-align: center;
+      letter-spacing: 2px;
+      color: var(--navy-blue);
+      text-transform: uppercase;
+      outline: none;
+      margin: 16px auto;
+      display: block;
+      background: #fbfdff;
+    }
+
+    .btn-main {
+      width: 100%;
+      padding: 13px;
+      background: linear-gradient(135deg, #42a5f5, #1976d2);
+      color: var(--white);
+      border: none;
+      border-radius: 22px;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(25, 118, 210, 0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-main:active { transform: scale(0.98); }
+
+    .btn-secondary {
+      background: #eef6fd;
+      color: var(--deep-blue);
+      border: 1.5px solid #bbdefb;
+      box-shadow: none;
+      margin-top: 10px;
+    }
+
+    .top-bar-info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--white);
+      padding: 10px 16px;
+      border-radius: 16px;
+      box-shadow: var(--shadow-card);
+      border: 1.5px solid #e1f0fe;
+    }
+
+    .current-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      font-weight: 800;
+      color: var(--navy-blue);
+    }
+
+    .btn-backpack-trigger {
+      background: linear-gradient(135deg, #ffd54f, #ffb300);
+      color: #5d4037;
+      border: none;
+      padding: 6px 14px;
+      border-radius: 18px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 3px 10px rgba(255, 179, 0, 0.3);
+    }
+
+    .gf-status-card,
+    .task-form-card {
+      background: var(--white);
+      border-radius: var(--border-radius);
+      padding: 18px;
+      box-shadow: var(--shadow-card);
+      border: 2px solid #e1f0fe;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--deep-blue);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hunger-label-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .hunger-bar-bg {
+      background: #eef6fd;
+      height: 18px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #d4ebfc;
+    }
+
+    .hunger-bar-fill {
+      background: linear-gradient(90deg, #90caf9, #42a5f5);
+      height: 100%;
+      border-radius: 12px;
+      transition: width 0.4s ease;
+    }
+
+    .hunger-slider {
+      width: 100%;
+      margin-top: 6px;
+      accent-color: var(--primary-blue);
+      cursor: pointer;
+    }
+
+    .mood-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin: 10px 0 12px;
+    }
+
+    .mood-btn {
+      background: #f1f8fe;
+      border: 1px solid #d4ebfc;
+      padding: 6px 4px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      text-align: center;
+      font-weight: 600;
+    }
+
+    .mood-btn.selected {
+      background: #bbdefb;
+      border-color: var(--primary-blue);
+      color: var(--navy-blue);
+      transform: scale(1.03);
+    }
+
+    .gf-memo-input,
+    .custom-input,
+    .custom-textarea {
+      width: 100%;
+      border: 1.5px solid #d4ebfc;
+      background: #fafcff;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.88rem;
+      color: var(--text-main);
+      outline: none;
+    }
+
+    .input-field-group {
+      margin-bottom: 12px;
+    }
+
+    .input-field-group label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--deep-blue);
+      margin-bottom: 4px;
+    }
+
+    .task-card {
+      background: var(--white);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: var(--shadow-card);
+      border: 1.5px solid #e1f0fe;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .task-card::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 6px;
+      height: 100%;
+      background: var(--primary-blue);
+    }
+
+    .task-card.completed {
+      background: #f3f8fc;
+      opacity: 0.85;
+    }
+    .task-card.completed::after { background: #90a4ae; }
+    .task-card.completed .task-name { text-decoration: line-through; color: var(--text-muted); }
+
+    .task-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .task-name {
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .task-badge {
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 10px;
+      background: #e3f2fd;
+      color: var(--deep-blue);
+      font-weight: 700;
+    }
+
+    .task-reward-capsule {
+      background: #fff8e1;
+      border: 1px dashed #ffca28;
+      color: #b78103;
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 800;
+    }
+
+    .task-btn-row {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .action-btn {
+      padding: 7px 14px;
+      border-radius: 16px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn-finish {
+      background: linear-gradient(135deg, #66bb6a, #43a047);
+      color: white;
+    }
+
+    .btn-trash {
+      background: #ffebee;
+      color: #e53935;
+    }
+
+    #particleCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(13, 71, 161, 0.4);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 9000;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.3s ease;
+    }
+
+    .modal-overlay.show { opacity: 1; visibility: visible; }
+
+    .ticket-card,
+    .backpack-card {
+      width: 100%;
+      max-width: 380px;
+      background: #ffffff;
+      border-radius: 22px;
+      padding: 24px 20px;
+      box-shadow: 0 16px 40px rgba(13, 71, 161, 0.25);
+      border: 3px solid #bbdefb;
+    }
+
+    .ticket-reward-box {
+      background: #e3f2fd;
+      border: 2px dashed #64b5f6;
+      border-radius: 14px;
+      padding: 14px;
+      margin: 12px 0 16px;
+      text-align: center;
+    }
+
+    .ticket-btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .btn-use-now {
+      padding: 12px;
+      background: linear-gradient(135deg, #ff7043, #f4511e);
+      color: var(--white);
+      border: none;
+      border-radius: 20px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-use-later {
+      padding: 12px;
+      background: linear-gradient(135deg, #42a5f5, #1976d2);
+      color: var(--white);
+      border: none;
+      border-radius: 20px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .sync-status-indicator {
+      font-size: 0.72rem;
+      padding: 3px 8px;
+      border-radius: 10px;
+      background: #e8f5e9;
+      color: #2e7d32;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="particleCanvas"></canvas>
+
+  <div class="app-container">
+
+    <!-- PAGE 1: 身分選擇 -->
+    <div class="page-section active" id="page1">
+      <div class="header-box">
+        <img src="https://media.tenor.com/nWIOZ042HR8AAAAi/mochi-and-mochi-peach-cat.gif" alt="可愛招手貓咪" class="cat-gif-avatar" />
+        <h1 class="app-title">男友任務清單</h1>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 4px;">第一步：請選擇你在這場冒險中的角色！</p>
+      </div>
+
+      <div class="role-selection-grid">
+        <div class="role-card" onclick="selectRole('gf')">
+          <img src="https://media.tenor.com/OI-Xn-5JTcEAAAAi/peach-goma-happy-side-to-side.gif" alt="女友公主貓咪" class="role-cat-gif" />
+          <div class="role-title">我是 女友大人</div>
+          <p class="role-desc">負責指派任務、更新飢餓值與現時心情狀態喵！</p>
+        </div>
+
+        <div class="role-card" onclick="selectRole('bf')">
+          <img src="https://media.tenor.com/d2O-KQs-R2kAAAAi/peach-and.gif" alt="男友打工貓咪" class="role-cat-gif" />
+          <div class="role-title">我是 男友騎士</div>
+          <p class="role-desc">負責接單完成委託，解鎖心動獎券收進背包！</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAGE 2: 房間金鑰 -->
+    <div class="page-section" id="page2">
+      <div class="header-box">
+        <img src="https://media.giphy.com/media/unQ3IJU2RG7DO/giphy.gif" alt="探索貓咪" class="cat-gif-avatar" />
+        <h1 class="app-title">情侶專屬房間</h1>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 4px;">第二步：輸入你們兩人的同步暗號</p>
+      </div>
+
+      <div class="room-setup-card">
+        <p style="font-size: 0.9rem; color: var(--text-main); font-weight: 700;">
+          雙方手機輸入相同的房間代碼，即可連線雲端資料庫即時同步！
+        </p>
+
+        <input type="text" id="roomCodeInput" class="room-input" placeholder="例如: LOVE520" value="LOVE888" maxlength="10" />
+
+        <button class="btn-main" onclick="confirmRoomAndProceed()">
+          進入愛咪冒險主頁 🐾
+        </button>
+
+        <button class="btn-main btn-secondary" onclick="goToPage(1)">
+          ↩️ 返回重新選擇角色
+        </button>
+      </div>
+    </div>
+
+    <!-- PAGE 3: 主要儀表板 -->
+    <div class="page-section" id="page3">
+      <div class="top-bar-info">
+        <div class="current-badge">
+          <span id="roleBadgeIcon">👸</span>
+          <span id="roleBadgeText">女友大人</span>
+          <span class="sync-status-indicator" id="syncStatus">🟢 雲端已連線</span>
+        </div>
+
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button class="btn-backpack-trigger" id="backpackBtn" onclick="openBackpackModal()" style="display:none;">
+            🎒 獎勵背包 (<span id="backpackCountBadge">0</span>)
+          </button>
+          <button style="border:none; background:#eef6fd; padding:6px 10px; border-radius:12px; font-size:0.78rem; font-weight:700; color:var(--deep-blue); cursor:pointer;" onclick="goToPage(1)">
+            ⚙️ 換角
+          </button>
+        </div>
+      </div>
+
+      <!-- 女友狀態卡片 -->
+      <div class="gf-status-card">
+        <div class="card-title">
+          <span>🎀</span> 女友即時狀態欄
+        </div>
+
+        <div class="hunger-wrapper">
+          <div class="hunger-label-row">
+            <span>🍗 貓肚肚飢餓值</span>
+            <span id="hungerValueText" style="color:var(--deep-blue);">70%</span>
+          </div>
+          <div class="hunger-bar-bg">
+            <div class="hunger-bar-fill" id="hungerBarFill" style="width: 70%;"></div>
+          </div>
+          <input type="range" min="0" max="100" value="70" class="hunger-slider" id="hungerRange" oninput="handleHungerInput(this.value)" />
+        </div>
+
+        <div style="font-size: 0.82rem; font-weight:700; color:var(--deep-blue); margin-bottom: 6px;">🐾 當前心情：</div>
+        <div class="mood-grid">
+          <button class="mood-btn selected" onclick="handleMoodClick('開心喵 😸')">開心喵 😸</button>
+          <button class="mood-btn" onclick="handleMoodClick('討抱抱 🥺')">討抱抱 🥺</button>
+          <button class="mood-btn" onclick="handleMoodClick('肚子餓 🧋')">肚子餓 🧋</button>
+          <button class="mood-btn" onclick="handleMoodClick('快生氣 😾')">快生氣 😾</button>
+        </div>
+
+        <input type="text" class="gf-memo-input" id="gfMemoInput" placeholder="💭 留下對男友說的話（即時同步）..." onchange="handleMemoChange(this.value)" />
+      </div>
+
+      <!-- 派發任務（女友模式） -->
+      <div class="task-form-card" id="taskFormCard">
+        <div class="card-title">
+          <span>✨</span> 派發新委託給男友
+        </div>
+
+        <form id="taskForm">
+          <div class="input-field-group">
+            <label>任務名稱 *</label>
+            <input type="text" id="taskTitle" class="custom-input" placeholder="例如：買熱珍珠奶茶、下班接送" required />
+          </div>
+          <div class="input-field-group">
+            <label>📍 地址 / 地點</label>
+            <input type="text" id="taskLocation" class="custom-input" placeholder="例如：捷運站 2 號出口對面" />
+          </div>
+          <div class="input-field-group">
+            <label>⏰ 執行時間 / 期限</label>
+            <input type="datetime-local" id="taskTime" class="custom-input" />
+          </div>
+          <div class="input-field-group">
+            <label>📝 注意事項 / 貓咪叮嚀</label>
+            <textarea id="taskNotes" class="custom-textarea" placeholder="例如：微糖去冰、記得拿兩支吸管喵"></textarea>
+          </div>
+          <div class="input-field-group">
+            <label>🎁 完成任務獎勵 *</label>
+            <input type="text" id="taskReward" class="custom-input" placeholder="例如：獲得任性使喚券 1 張" required />
+          </div>
+
+          <button type="submit" class="btn-main">
+            <span>🐾</span> 發送任務委託
+          </button>
+        </form>
+      </div>
+
+      <!-- 任務清單 -->
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <span style="font-weight:900; color:var(--navy-blue);">🐾 冒險任務委託單</span>
+          <span id="taskCountBadge" style="font-size:0.8rem; background:#bbdefb; padding:2px 8px; border-radius:10px; font-weight:700;">0 個</span>
+        </div>
+        <div id="taskContainer" style="display: flex; flex-direction: column; gap: 12px;"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- 獎券彈窗 -->
+  <div class="modal-overlay" id="ticketModal">
+    <div class="ticket-card" style="text-align: center;">
+      <div style="font-size: 2.6rem;">⭐🌟⭐</div>
+      <div style="font-size: 1.25rem; font-weight: 900; color: var(--navy-blue); margin-top: 4px;">任務圓滿達成！</div>
+      <div id="modalTaskName" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 12px;">任務名稱</div>
+
+      <div class="ticket-reward-box">
+        <div style="font-size: 0.75rem; color: var(--deep-blue); font-weight: 800;">SPECIAL REWARD TICKET</div>
+        <div style="font-size: 1.2rem; font-weight: 900; color: #0d47a1; margin-top: 4px;" id="modalRewardText">香甜親親 1 次</div>
+      </div>
+
+      <p style="font-size: 0.8rem; color: var(--text-muted);">
+        請問你要現在兌現，還是先存入背包？
+      </p>
+
+      <div class="ticket-btn-group">
+        <button class="btn-use-now" onclick="handleTicketDecision('now')">
+          ⚡ 即時使用（立即兌現）
+        </button>
+        <button class="btn-use-later" onclick="handleTicketDecision('later')">
+          📦 之後使用（存入背包）
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 背包彈窗 -->
+  <div class="modal-overlay" id="backpackModal">
+    <div class="backpack-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1.5px solid #e1f0fe; padding-bottom:10px;">
+        <div style="font-weight:900; color:var(--navy-blue); font-size:1.1rem;">🎒 男友的專屬獎券背包</div>
+        <button onclick="closeBackpackModal()" style="border:none; background:#f0f4f8; border-radius:50%; width:28px; height:28px; cursor:pointer; font-weight:bold;">✕</button>
+      </div>
+
+      <div id="backpackListContainer" style="overflow-y:auto; max-height:55vh; margin:14px 0; display:flex; flex-direction:column; gap:10px;"></div>
+
+      <button class="btn-main btn-secondary" onclick="closeBackpackModal()">
+        關閉背包 🐾
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================
+       1. FIREBASE 雲端連線設定（請替換為你的專案參數）
+       ========================================================== */
+ const firebaseConfig = {
+  apiKey: "AIzaSyBJHHOmJqakgnb-u2JRe3HKzT9visMEzEc",
+  authDomain: "boyfriend-tasks.firebaseapp.com",
+  databaseURL: "https://boyfriend-tasks-default-rtdb.firebaseio.com",
+  projectId: "boyfriend-tasks",
+  storageBucket: "boyfriend-tasks.firebasestorage.app",
+  messagingSenderId: "507144947464",
+  appId: "1:507144947464:web:743be579997b574d998ebd"
+};
+
+    // 初始化 Firebase
+    let db = null;
+    let roomRef = null;
+    try {
+      firebase.initializeApp(firebaseConfig);
+      db = firebase.database();
+    } catch(err) {
+      console.warn("Firebase 尚未填入正確金鑰，目前運作於本機模式:", err);
+    }
+
+    /* ==========================================================
+       2. 狀態資料與三頁導航
+       ========================================================== */
+    let currentRole = localStorage.getItem('bf_task_role') || 'gf';
+    let currentRoomCode = localStorage.getItem('bf_task_room') || 'LOVE888';
+    let pendingTicketTask = null;
+
+    let appData = {
+      gfStatus: {
+        hunger: 70,
+        mood: '開心喵 😸',
+        memo: '今天好想喝半糖熱奶茶～'
+      },
+      tasks: [],
+      backpack: []
+    };
+
+    function goToPage(pageNumber) {
+      document.querySelectorAll('.page-section').forEach(sec => sec.classList.remove('active'));
+      const target = document.getElementById(`page${pageNumber}`);
+      if (target) target.classList.add('active');
+    }
+
+    function selectRole(role) {
+      currentRole = role;
+      localStorage.setItem('bf_task_role', role);
+      document.getElementById('roomCodeInput').value = currentRoomCode;
+      goToPage(2);
+    }
+
+    function confirmRoomAndProceed() {
+      const input = document.getElementById('roomCodeInput');
+      const val = input.value.trim().toUpperCase();
+      if (!val) {
+        alert('請輸入房間代碼喵！');
+        return;
+      }
+      currentRoomCode = val;
+      localStorage.setItem('bf_task_room', currentRoomCode);
+
+      bindFirebaseRoom(currentRoomCode);
+      setupThirdPageUI();
+      goToPage(3);
+    }
+
+    function setupThirdPageUI() {
+      const roleBadgeIcon = document.getElementById('roleBadgeIcon');
+      const roleBadgeText = document.getElementById('roleBadgeText');
+      const backpackBtn = document.getElementById('backpackBtn');
+      const taskFormCard = document.getElementById('taskFormCard');
+      const hungerSlider = document.getElementById('hungerRange');
+      const memoInput = document.getElementById('gfMemoInput');
+      const moodButtons = document.querySelectorAll('.mood-btn');
+
+      if (currentRole === 'bf') {
+        roleBadgeIcon.textContent = '🤵';
+        roleBadgeText.textContent = '男友騎士';
+        backpackBtn.style.display = 'inline-flex';
+        taskFormCard.style.display = 'none'; // 男友隱藏發布欄
+        hungerSlider.disabled = true;
+        memoInput.disabled = true;
+        moodButtons.forEach(b => b.style.pointerEvents = 'none');
+      } else {
+        roleBadgeIcon.textContent = '👸';
+        roleBadgeText.textContent = '女友大人';
+        backpackBtn.style.display = 'none';
+        taskFormCard.style.display = 'block'; // 女友顯示發布欄
+        hungerSlider.disabled = false;
+        memoInput.disabled = false;
+        moodButtons.forEach(b => b.style.pointerEvents = 'auto');
+      }
+    }
+
+    /* ==========================================================
+       3. 雙機即時監聽與雲端讀寫 (WebSocket Sync)
+       ========================================================== */
+    function bindFirebaseRoom(roomCode) {
+      if (!db) return;
+
+      if (roomRef) roomRef.off(); // 解除前一房間監聽
+
+      roomRef = db.ref(`rooms/${roomCode}`);
+
+      // 即時監聽雲端所有資料異動
+      roomRef.on('value', (snapshot) => {
+        const val = snapshot.val();
+        if (val) {
+          appData = {
+            gfStatus: val.gfStatus || { hunger: 70, mood: '開心喵 😸', memo: '' },
+            tasks: val.tasks ? Object.values(val.tasks) : [],
+            backpack: val.backpack ? Object.values(val.backpack) : []
+          };
+        } else {
+          // 初始空房間資料
+          pushToFirebase();
+        }
+        renderAll();
+      });
+    }
+
+    function pushToFirebase() {
+      if (roomRef) {
+        roomRef.set({
+          gfStatus: appData.gfStatus,
+          tasks: appData.tasks,
+          backpack: appData.backpack
+        });
+      } else {
+        // Fallback 本地備份
+        localStorage.setItem(`bf_data_${currentRoomCode}`, JSON.stringify(appData));
+        renderAll();
+      }
+    }
+
+    function renderAll() {
+      renderGfStatus();
+      renderTasks();
+      updateBackpackBadge();
+    }
+
+    /* ==========================================================
+       4. 女友狀態處理
+       ========================================================== */
+    function handleHungerInput(val) {
+      if (currentRole !== 'gf') return;
+      appData.gfStatus.hunger = val;
+      pushToFirebase();
+    }
+
+    function handleMoodClick(moodText) {
+      if (currentRole !== 'gf') return;
+      appData.gfStatus.mood = moodText;
+      pushToFirebase();
+    }
+
+    function handleMemoChange(text) {
+      if (currentRole !== 'gf') return;
+      appData.gfStatus.memo = text;
+      pushToFirebase();
+    }
+
+    function renderGfStatus() {
+      const st = appData.gfStatus;
+      document.getElementById('hungerRange').value = st.hunger;
+      document.getElementById('hungerValueText').textContent = st.hunger + '%';
+      document.getElementById('hungerBarFill').style.width = st.hunger + '%';
+      document.getElementById('gfMemoInput').value = st.memo || '';
+
+      document.querySelectorAll('.mood-btn').forEach(btn => {
+        btn.classList.toggle('selected', btn.textContent.trim() === st.mood.trim());
+      });
+    }
+
+    /* ==========================================================
+       5. 任務發布與女友模式精簡清單
+       ========================================================== */
+    const taskForm = document.getElementById('taskForm');
+    taskForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const newTask = {
+        id: 'task_' + Date.now(),
+        title: document.getElementById('taskTitle').value.trim(),
+        location: document.getElementById('taskLocation').value.trim(),
+        time: document.getElementById('taskTime').value,
+        notes: document.getElementById('taskNotes').value.trim(),
+        reward: document.getElementById('taskReward').value.trim(),
+        isCompleted: false
+      };
+
+      appData.tasks.unshift(newTask);
+      pushToFirebase();
+      taskForm.reset();
+    });
+
+    function renderTasks() {
+      const container = document.getElementById('taskContainer');
+      const countBadge = document.getElementById('taskCountBadge');
+      container.innerHTML = '';
+      countBadge.textContent = `${appData.tasks.length} 個`;
+
+      if (appData.tasks.length === 0) {
+        container.innerHTML = `
+          <div style="text-align:center; padding:30px; color:var(--text-muted); font-size:0.9rem;">
+            <div style="font-size:2.2rem; margin-bottom:6px;">🐾💤</div>
+            目前沒有進行中的任務，男友正在待命打呼嚕中～
+          </div>`;
+        return;
+      }
+
+      appData.tasks.forEach((task, index) => {
+        const card = document.createElement('div');
+        card.className = `task-card ${task.isCompleted ? 'completed' : ''}`;
+
+        let actionHtml = '';
+        if (currentRole === 'bf') {
+          if (!task.isCompleted) {
+            actionHtml = `
+              <button class="action-btn btn-finish" onclick="completeTask('${task.id}', event)">
+                <span>🐾</span> 達成任務領獎券！
+              </button>
+              <button class="action-btn btn-trash" onclick="deleteTask('${task.id}')">🗑️ 刪除</button>
+            `;
+          } else {
+            actionHtml = `
+              <span style="font-size:0.8rem; color:var(--text-muted); align-self:center;">✨ 獎勵已結算</span>
+              <button class="action-btn btn-trash" onclick="deleteTask('${task.id}')">🗑️ 刪除</button>
+            `;
+          }
+        } else {
+          // 女友模式：僅保留任務與刪除鍵
+          actionHtml = `
+            ${task.isCompleted ? '<span style="font-size:0.8rem; color:#2e7d32; font-weight:700; align-self:center;">🐾 男友已完成</span>' : ''}
+            <button class="action-btn btn-trash" onclick="deleteTask('${task.id}')">🗑️ 刪除任務</button>
+          `;
+        }
+
+        card.innerHTML = `
+          <div class="task-header-row">
+            <div class="task-name">${escapeHtml(task.title)}</div>
+            <span class="task-badge">${task.isCompleted ? '已完成 🎁' : '冒險中 🐾'}</span>
+          </div>
+
+          ${task.location ? `<div style="font-size:0.85rem; color:var(--text-muted);">📍 ${escapeHtml(task.location)}</div>` : ''}
+          ${task.time ? `<div style="font-size:0.85rem; color:var(--text-muted);">⏰ ${task.time.replace('T', ' ')}</div>` : ''}
+          ${task.notes ? `<div style="font-size:0.85rem; color:var(--text-muted);">📝 ${escapeHtml(task.notes)}</div>` : ''}
+
+          <div class="task-reward-capsule">
+            <span>🎁 完成獎勵：</span>
+            <span>${escapeHtml(task.reward)}</span>
+          </div>
+
+          <div class="task-btn-row">
+            ${actionHtml}
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function deleteTask(taskId) {
+      if (confirm('確定要刪除這項任務嗎？')) {
+        appData.tasks = appData.tasks.filter(t => t.id !== taskId);
+        pushToFirebase();
+      }
+    }
+
+    /* ==========================================================
+       6. 獎券彈窗與背包
+       ========================================================== */
+    function completeTask(taskId, event) {
+      const task = appData.tasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.isCompleted = true;
+      pendingTicketTask = task;
+      pushToFirebase();
+
+      burstStars(event.clientX || window.innerWidth / 2, event.clientY || window.innerHeight / 2);
+
+      setTimeout(() => {
+        document.getElementById('modalTaskName').textContent = task.title;
+        document.getElementById('modalRewardText').textContent = task.reward;
+        document.getElementById('ticketModal').classList.add('show');
+      }, 260);
+    }
+
+    function handleTicketDecision(decision) {
+      if (!pendingTicketTask) return;
+      const isUsed = (decision === 'now');
+      const ticket = {
+        id: 't_' + Date.now(),
+        taskTitle: pendingTicketTask.title,
+        reward: pendingTicketTask.reward,
+        used: isUsed,
+        obtainedAt: new Date().toLocaleDateString()
+      };
+
+      appData.backpack.unshift(ticket);
+      pushToFirebase();
+
+      document.getElementById('ticketModal').classList.remove('show');
+      pendingTicketTask = null;
+    }
+
+    function updateBackpackBadge() {
+      const badge = document.getElementById('backpackCountBadge');
+      if (badge) {
+        const unusedCount = appData.backpack.filter(t => !t.used).length;
+        badge.textContent = unusedCount;
+      }
+    }
+
+    function openBackpackModal() {
+      const listContainer = document.getElementById('backpackListContainer');
+      listContainer.innerHTML = '';
+
+      if (appData.backpack.length === 0) {
+        listContainer.innerHTML = `<div style="text-align:center; padding:20px; color:var(--text-muted);">背包空空的，快去完成任務吧喵！</div>`;
+      } else {
+        appData.backpack.forEach((ticket, idx) => {
+          const div = document.createElement('div');
+          div.style.cssText = `background:#fbfdff; border:1px solid #d4ebfc; border-radius:12px; padding:10px; display:flex; justify-content:space-between; align-items:center; ${ticket.used ? 'opacity:0.7;' : ''}`;
+          div.innerHTML = `
+            <div>
+              <div style="font-weight:800; color:var(--navy-blue);">${escapeHtml(ticket.reward)}</div>
+              <div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(ticket.taskTitle)} (${ticket.obtainedAt})</div>
+            </div>
+            <div>
+              ${ticket.used ? '<span style="font-size:0.75rem; color:#78909c;">已使用</span>' : `<button onclick="useBackpackTicket(${idx})" style="background:#ff9800; color:white; border:none; padding:4px 8px; border-radius:8px; font-size:0.75rem; cursor:pointer;">立即兌換</button>`}
+            </div>
+          `;
+          listContainer.appendChild(div);
+        });
+      }
+      document.getElementById('backpackModal').classList.add('show');
+    }
+
+    function closeBackpackModal() {
+      document.getElementById('backpackModal').classList.remove('show');
+    }
+
+    function useBackpackTicket(idx) {
+      if (confirm('確定要現在兌換這張獎券嗎？')) {
+        appData.backpack[idx].used = true;
+        pushToFirebase();
+        openBackpackModal();
+      }
+    }
+
+    /* ==========================================================
+       7. 星星粒子特效
+       ========================================================== */
+    const canvas = document.getElementById('particleCanvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function burstStars(x, y) {
+      for (let i = 0; i < 35; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 8 + 3;
+        particles.push({
+          x, y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 2,
+          radius: Math.random() * 6 + 4,
+          color: ['#ffd54f', '#ffca28', '#ffe082', '#90caf9'][Math.floor(Math.random() * 4)],
+          alpha: 1
+        });
+      }
+      if (!isAnimating) {
+        isAnimating = true;
+        animateParticles();
+      }
+    }
+
+    let isAnimating = false;
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.2;
+        p.alpha -= 0.02;
+
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+        } else {
+          ctx.globalAlpha = p.alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      if (particles.length > 0) requestAnimationFrame(animateParticles);
+      else isAnimating = false;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[m]);
+    }
+  </script>
+</body>
+</html>
